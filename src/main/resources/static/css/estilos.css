@@ -158,3 +158,16 @@ a.detalle:hover {
 .formulario-estrecho {
     max-width: 600px;
 }
+/* Aviso de la demo pública */
+.aviso-demo {
+    background: #fff8e1;
+    border-left: 4px solid #f5b301;
+    padding: 12px 16px;
+    border-radius: 6px;
+    line-height: 1.5;
+}
+.aviso-demo code {
+    background: #fff;
+    padding: 1px 6px;
+    border-radius: 4px;
+}

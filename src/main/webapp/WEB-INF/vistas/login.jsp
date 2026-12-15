@@ -15,6 +15,13 @@
     <h1>Pinturas</h1>
     <h2>Login</h2>
 
+    <c:if test="${demo}">
+        <p class="aviso-demo">
+            <strong>Demo pública.</strong> Entra con <code>demo@evelyntec.com</code> y la contraseña <code>demo12345</code>,
+            o crea tu propia cuenta. Los datos se reinician solos cada cierto tiempo.
+        </p>
+    </c:if>
+
     <form action="/login" method="post">
         <label>Correo</label>
         <input type="text" name="correo"/>

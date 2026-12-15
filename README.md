@@ -58,13 +58,20 @@ mvn spring-boot:run
 
 La base de datos `pinturas_db` se crea automáticamente. Para cargar pinturas de ejemplo, ejecuta `seed_pinturas.sql` después del primer arranque.
 
+## 🌐 Demo pública (perfil `demo`)
+
+La imagen Docker arranca por defecto con el perfil **`demo`**: usa una base de datos **H2 en memoria** con pinturas de ejemplo, así que no necesita un servidor MySQL. Los datos se reinician cada vez que el servidor se apaga.
+
+- Cuenta de prueba: `demo@evelyntec.com` / `demo12345`
+- Pensada para **Google Cloud Run** (escala a cero cuando nadie la usa; el puerto llega en la variable `PORT`).
+
 ## 🐳 Despliegue con Docker / Railway
 
 El `Dockerfile` usa una **construcción en dos etapas**: compila con Maven y ejecuta el `.war` sobre una imagen liviana de Java 17.
 
 ```bash
 docker build -t galeria-pinturas .
-docker run -p 8080:8080 -e SPRING_DATASOURCE_URL=jdbc:mysql://HOST:3306/pinturas_db -e DB_USER=usuario -e DB_PASSWORD=clave galeria-pinturas
+docker run -p 8080:8080 -e SPRING_PROFILES_ACTIVE= -e SPRING_DATASOURCE_URL=jdbc:mysql://HOST:3306/pinturas_db -e DB_USER=usuario -e DB_PASSWORD=clave galeria-pinturas
 ```
 
 En Railway basta con conectar el repositorio y definir las variables `SPRING_DATASOURCE_URL`, `DB_USER` y `DB_PASSWORD` (o `SPRING_DATASOURCE_USERNAME` / `SPRING_DATASOURCE_PASSWORD`).
