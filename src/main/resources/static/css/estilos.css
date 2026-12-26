@@ -116,6 +116,9 @@ code { padding: .1rem .35rem; background: #fff; font-size: .95em; overflow-wrap:
 @media (max-width: 52rem) {
     .detalle { grid-template-columns: 1fr; gap: 2rem; }
 }
+@media (max-width: 30rem) {
+    .cartel nav { gap: 0 1rem; font-size: .95rem; }
+}
 @media (prefers-reduced-motion: reduce) {
     .marco { transition: none; }
     .obra:hover .marco { transform: none; }
