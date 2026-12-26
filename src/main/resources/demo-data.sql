@@ -29,7 +29,7 @@ INSERT INTO pinturas (titulo, anio, descripcion, url_imagen, cantidad, precio, c
 
 ('Almendro en flor', 1890,
  'Ramas de almendro florecido recortadas contra un cielo azul intenso, una obra luminosa y esperanzadora inspirada en el arte japonés y pintada como regalo familiar.',
- 'https://upload.wikimedia.org/wikipedia/commons/thumb/9/9d/Vincent_van_Gogh_-_Almond_blossom_-_VGM_F671.jpg/960px-Vincent_van_Gogh_-_Almond_blossom_-_VGM_F671.jpg',
+ 'https://upload.wikimedia.org/wikipedia/commons/thumb/6/68/Vincent_van_Gogh_-_Almond_blossom_-_Google_Art_Project.jpg/960px-Vincent_van_Gogh_-_Almond_blossom_-_Google_Art_Project.jpg',
  10, 1650.00, 1),
 
 ('La joven de la perla', 1665,
