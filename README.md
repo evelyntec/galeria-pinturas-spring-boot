@@ -1,6 +1,6 @@
 # 🖼️ Galería de pinturas · Spring Boot
 
-![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.2.5-6DB33F?logo=springboot&logoColor=white) ![Java](https://img.shields.io/badge/Java-17-ED8B00?logo=openjdk&logoColor=white) ![Spring Security](https://img.shields.io/badge/Spring%20Security-BCrypt-6DB33F?logo=springsecurity&logoColor=white) ![MySQL](https://img.shields.io/badge/MySQL-8-4479A1?logo=mysql&logoColor=white) ![Docker](https://img.shields.io/badge/Docker-multi--stage-2496ED?logo=docker&logoColor=white) ![JSP](https://img.shields.io/badge/Vistas-JSP%20%2B%20JSTL-6DB33F)
+![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.2-6DB33F?logo=springboot&logoColor=white) ![Java](https://img.shields.io/badge/Java-21-ED8B00?logo=openjdk&logoColor=white) ![Spring Security](https://img.shields.io/badge/Spring%20Security-BCrypt-6DB33F?logo=springsecurity&logoColor=white) ![MySQL](https://img.shields.io/badge/MySQL-8-4479A1?logo=mysql&logoColor=white) ![Docker](https://img.shields.io/badge/Docker-multi--stage-2496ED?logo=docker&logoColor=white) ![JSP](https://img.shields.io/badge/Vistas-JSP%20%2B%20JSTL-6DB33F)
 
 Aplicación web completa para publicar, administrar y **comprar copias de pinturas**, con registro e inicio de sesión de usuarios. Proyecto de examen final del módulo de Spring, preparado para desplegarse en **Railway** mediante Docker.
 
@@ -8,12 +8,12 @@ Aplicación web completa para publicar, administrar y **comprar copias de pintur
 
 ## ✨ Funcionalidades
 
-- **Registro e inicio de sesión** con manejo de sesión (`HttpSession`) y contraseñas cifradas con **BCrypt**.
+- **Registro e inicio de sesión** con **Spring Security** y contraseñas cifradas con **BCrypt**.
 - Catálogo de pinturas con imagen, año, descripción, precio y copias disponibles.
-- **Crear, editar y eliminar** pinturas; solo quien la publicó puede eliminarla.
+- **Crear, editar y eliminar** pinturas; solo quien la publicó puede editarla o retirarla.
 - **Comprar copias**, con descuento automático del stock.
 - Historial de compras del usuario.
-- Validaciones completas: títulos únicos, números positivos y URL de imagen válida.
+- Validaciones completas: títulos únicos, números positivos e imágenes de Wikimedia Commons.
 
 ## 🏗️ Arquitectura
 
@@ -21,6 +21,7 @@ Aplicación web completa para publicar, administrar y **comprar copias de pintur
 src/main/java/com/pinturas/
 ├── configuracion/   ← Spring Security y BCrypt
 ├── controladores/   ← autenticación, pinturas y compras
+├── formularios/     ← campos que se aceptan y sus validaciones
 ├── modelos/         ← Usuario, Pintura, Compra (JPA)
 ├── repositorios/    ← Spring Data JPA
 └── servicios/       ← reglas de negocio
@@ -35,7 +36,8 @@ src/main/webapp/WEB-INF/vistas/  ← vistas JSP con fragmento de menú reutiliza
 |---|---|---|
 | `GET` / `POST` | `/registro` | Registro de usuarios |
 | `GET` / `POST` | `/login` | Inicio de sesión |
-| `GET` | `/logout` | Cierre de sesión |
+| `POST` | `/logout` | Cierre de sesión |
+| `GET` | `/seguridad` | Cómo se protege la galería |
 | `GET` | `/pinturas` | Catálogo |
 | `GET` | `/pinturas/{id}` | Detalle de una pintura |
 | `GET` / `POST` | `/pinturas/nueva` | Publicar una pintura |
@@ -44,9 +46,18 @@ src/main/webapp/WEB-INF/vistas/  ← vistas JSP con fragmento de menú reutiliza
 | `POST` | `/pinturas/{id}/comprar` | Comprar una copia |
 | `GET` | `/compras` | Mis compras |
 
+## 🛡️ Seguridad
+
+- Los textos de las personas se muestran siempre como texto, con una política de contenido (CSP) estricta como segunda barrera.
+- La autoría se comprueba en el servidor al abrir, guardar y retirar una obra.
+- Los formularios aceptan solo sus propios campos, nunca identificadores internos.
+- Protección CSRF, renovación de la sesión al entrar y límite de intentos por conexión.
+- El contenedor se ejecuta con un usuario sin privilegios.
+- Las pruebas de `GaleriaTest` intentan saltarse cada una de estas reglas en cada cambio.
+
 ## ▶️ Cómo ejecutarlo en local
 
-Requisitos: JDK 17, Maven 3.9 y MySQL 8.
+Requisitos: JDK 21, Maven 3.9 y MySQL 8.
 
 ```bash
 git clone https://github.com/evelyntec/galeria-pinturas-spring-boot.git
@@ -67,7 +78,7 @@ La imagen Docker arranca por defecto con el perfil **`demo`**: usa una base de d
 
 ## 🐳 Despliegue con Docker / Railway
 
-El `Dockerfile` usa una **construcción en dos etapas**: compila con Maven y ejecuta el `.war` sobre una imagen liviana de Java 17.
+El `Dockerfile` usa una **construcción en dos etapas**: compila con Maven y ejecuta el `.war` sobre una imagen liviana de Java 21.
 
 ```bash
 docker build -t galeria-pinturas .

@@ -9,4 +9,5 @@ import java.util.List;
 public interface RepositorioCompra extends CrudRepository<Compra, Long> {
     List<Compra> findByUsuario(Usuario usuario);
     List<Compra> findByPintura(Pintura pintura);
+    boolean existsByPintura(Pintura pintura);
 }

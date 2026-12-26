@@ -1,7 +1,6 @@
 package com.pinturas.modelos;
 
 import jakarta.persistence.*;
-import jakarta.validation.constraints.*;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -13,32 +12,19 @@ public class Pintura {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @NotEmpty(message = "Por favor proporciona el título")
-    @Size(min = 5, message = "El título debe tener al menos 5 caracteres")
     @Column(unique = true)
     private String titulo;
 
-    @NotNull(message = "Por favor proporciona el año")
-    @Positive(message = "El año debe ser un número positivo")
     private Integer anio;
 
-    @NotEmpty(message = "Por favor proporciona la descripción")
-    @Size(min = 10, message = "La descripción debe tener al menos 10 caracteres")
     @Column(length = 2000)
     private String descripcion;
 
-    @NotEmpty(message = "Por favor proporciona una URL válida con la imagen")
-    @Pattern(regexp = "^(https?://).+\\.(jpg|jpeg|png|gif|webp|bmp|svg)$",
-             message = "Por favor proporciona una URL válida con la imagen")
     @Column(length = 1000)
     private String urlImagen;
 
-    @NotNull(message = "Por favor proporciona la cantidad de copias")
-    @Positive(message = "La cantidad debe ser un número positivo")
     private Integer cantidad;
 
-    @NotNull(message = "Por favor proporciona el precio")
-    @Positive(message = "El precio debe ser un número positivo")
     private Double precio;
 
     @ManyToOne(fetch = FetchType.LAZY)
@@ -49,6 +35,14 @@ public class Pintura {
     private List<Compra> compras = new ArrayList<>();
 
     public Pintura() {}
+
+    public Pintura(Usuario creador) {
+        this.creador = creador;
+    }
+
+    public boolean esDe(Usuario usuario) {
+        return creador != null && usuario != null && creador.getId().equals(usuario.getId());
+    }
 
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }

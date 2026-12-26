@@ -6,10 +6,6 @@ import org.springframework.web.bind.annotation.ModelAttribute;
 
 import java.util.Arrays;
 
-/**
- * Pone la variable "demo" en todas las vistas: vale true cuando la app corre
- * con el perfil "demo" (la versión pública con base de datos en memoria).
- */
 @ControllerAdvice
 public class AvisoDemo {
 

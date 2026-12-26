@@ -1,169 +1,160 @@
 package com.pinturas.controladores;
 
+import com.pinturas.formularios.FormularioPintura;
 import com.pinturas.modelos.Pintura;
 import com.pinturas.modelos.Usuario;
+import com.pinturas.servicios.Limitador;
 import com.pinturas.servicios.ServicioCompra;
 import com.pinturas.servicios.ServicioPintura;
 import com.pinturas.servicios.ServicioUsuario;
-import jakarta.servlet.http.HttpSession;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+
+import java.security.Principal;
 
 @Controller
 public class ControladorPintura {
 
+    private static final String NO_EXISTE = "Esa obra ya no está en la galería.";
+    private static final String AJENA = "Solo quien publicó la obra puede cambiarla.";
+
     private final ServicioPintura servicioPintura;
     private final ServicioUsuario servicioUsuario;
     private final ServicioCompra servicioCompra;
+    private final Limitador limitador;
 
     public ControladorPintura(ServicioPintura servicioPintura, ServicioUsuario servicioUsuario,
-                              ServicioCompra servicioCompra) {
+                              ServicioCompra servicioCompra, Limitador limitador) {
         this.servicioPintura = servicioPintura;
         this.servicioUsuario = servicioUsuario;
         this.servicioCompra = servicioCompra;
+        this.limitador = limitador;
     }
 
-    private Usuario usuarioActual(HttpSession sesion) {
-        Long id = (Long) sesion.getAttribute("usuarioId");
-        if (id == null) {
-            return null;
-        }
-        return servicioUsuario.buscarPorId(id);
+    @ModelAttribute("usuario")
+    public Usuario usuario(Principal principal) {
+        return servicioUsuario.buscarPorCorreo(principal.getName());
     }
 
     @GetMapping("/pinturas")
-    public String index(HttpSession sesion, Model modelo) {
-        Usuario actual = usuarioActual(sesion);
-        if (actual == null) {
-            return "redirect:/login";
-        }
-        modelo.addAttribute("usuario", actual);
+    public String index(Model modelo) {
         modelo.addAttribute("pinturas", servicioPintura.obtenerTodas());
         return "index";
     }
 
-    @GetMapping("/pinturas/{id}")
-    public String detalle(@PathVariable Long id, HttpSession sesion, Model modelo) {
-        Usuario actual = usuarioActual(sesion);
-        if (actual == null) {
-            return "redirect:/login";
-        }
-        Pintura pintura = servicioPintura.buscarPorId(id);
+    @GetMapping("/pinturas/{numero}")
+    public String detalle(@PathVariable Long numero, Model modelo, RedirectAttributes avisos) {
+        Pintura pintura = servicioPintura.buscarPorId(numero);
         if (pintura == null) {
-            return "redirect:/pinturas";
+            return alCatalogo(avisos, NO_EXISTE);
         }
-        modelo.addAttribute("usuario", actual);
         modelo.addAttribute("pintura", pintura);
         modelo.addAttribute("compradores", servicioCompra.compradoresDe(pintura));
         return "detalle";
     }
 
     @GetMapping("/pinturas/nueva")
-    public String formularioNueva(@ModelAttribute("pintura") Pintura pintura,
-                                  HttpSession sesion, Model modelo) {
-        Usuario actual = usuarioActual(sesion);
-        if (actual == null) {
-            return "redirect:/login";
-        }
-        modelo.addAttribute("usuario", actual);
+    public String formularioNueva(@ModelAttribute("formulario") FormularioPintura formulario) {
         return "agregar";
     }
 
     @PostMapping("/pinturas/nueva")
-    public String crear(@Valid @ModelAttribute("pintura") Pintura pintura,
-                        BindingResult resultado, HttpSession sesion, Model modelo) {
-        Usuario actual = usuarioActual(sesion);
-        if (actual == null) {
-            return "redirect:/login";
+    public String crear(@ModelAttribute(name = "usuario", binding = false) Usuario usuario,
+                        @Valid @ModelAttribute("formulario") FormularioPintura formulario,
+                        BindingResult resultado, HttpServletRequest peticion, RedirectAttributes avisos) {
+        if (limitador.agotado("publicar", peticion.getRemoteAddr())) {
+            resultado.reject("espera", "Se publicaron muchas obras desde tu conexión. Espera unos minutos.");
         }
-        if (pintura.getTitulo() != null && servicioPintura.tituloDuplicado(pintura.getTitulo(), 0L)) {
-            resultado.rejectValue("titulo", "Coincide", "El título ya existe, debe ser único");
-        }
-        if (resultado.hasErrors()) {
-            modelo.addAttribute("usuario", actual);
+        if (!servicioPintura.guardar(new Pintura(usuario), formulario, resultado)) {
             return "agregar";
         }
-        pintura.setCreador(actual);
-        servicioPintura.guardar(pintura);
+        limitador.anotar("publicar", peticion.getRemoteAddr());
+        avisos.addFlashAttribute("aviso", "Tu obra ya cuelga en la sala.");
         return "redirect:/pinturas";
     }
 
-    @GetMapping("/pinturas/{id}/editar")
-    public String formularioEditar(@PathVariable Long id, HttpSession sesion, Model modelo) {
-        Usuario actual = usuarioActual(sesion);
-        if (actual == null) {
-            return "redirect:/login";
-        }
-        Pintura pintura = servicioPintura.buscarPorId(id);
+    @GetMapping("/pinturas/{numero}/editar")
+    public String formularioEditar(@PathVariable Long numero, @ModelAttribute(name = "usuario", binding = false) Usuario usuario,
+                                   Model modelo, RedirectAttributes avisos) {
+        Pintura pintura = servicioPintura.buscarPorId(numero);
         if (pintura == null) {
-            return "redirect:/pinturas";
+            return alCatalogo(avisos, NO_EXISTE);
         }
-        modelo.addAttribute("usuario", actual);
+        if (!pintura.esDe(usuario)) {
+            return alCatalogo(avisos, AJENA);
+        }
         modelo.addAttribute("pintura", pintura);
+        modelo.addAttribute("formulario", FormularioPintura.desde(pintura));
         return "editar";
     }
 
-    @PostMapping("/pinturas/{id}/editar")
-    public String actualizar(@PathVariable Long id,
-                            @Valid @ModelAttribute("pintura") Pintura pintura,
-                            BindingResult resultado, HttpSession sesion, Model modelo) {
-        Usuario actual = usuarioActual(sesion);
-        if (actual == null) {
-            return "redirect:/login";
+    @PostMapping("/pinturas/{numero}/editar")
+    public String actualizar(@PathVariable Long numero, @ModelAttribute(name = "usuario", binding = false) Usuario usuario,
+                             @Valid @ModelAttribute("formulario") FormularioPintura formulario,
+                             BindingResult resultado, Model modelo, RedirectAttributes avisos) {
+        Pintura pintura = servicioPintura.buscarPorId(numero);
+        if (pintura == null) {
+            return alCatalogo(avisos, NO_EXISTE);
         }
-        if (pintura.getTitulo() != null && servicioPintura.tituloDuplicado(pintura.getTitulo(), id)) {
-            resultado.rejectValue("titulo", "Coincide", "El título ya existe, debe ser único");
+        if (!pintura.esDe(usuario)) {
+            return alCatalogo(avisos, AJENA);
         }
-        if (resultado.hasErrors()) {
-            pintura.setId(id);
-            modelo.addAttribute("usuario", actual);
+        if (!servicioPintura.guardar(pintura, formulario, resultado)) {
+            modelo.addAttribute("pintura", pintura);
             return "editar";
         }
-        Pintura original = servicioPintura.buscarPorId(id);
-        pintura.setId(id);
-        pintura.setCreador(original.getCreador());
-        servicioPintura.guardar(pintura);
-        return "redirect:/pinturas";
+        avisos.addFlashAttribute("aviso", "Ficha actualizada.");
+        return "redirect:/pinturas/" + numero;
     }
 
-    @PostMapping("/pinturas/{id}/eliminar")
-    public String eliminar(@PathVariable Long id, HttpSession sesion) {
-        Usuario actual = usuarioActual(sesion);
-        if (actual == null) {
-            return "redirect:/login";
+    @PostMapping("/pinturas/{numero}/eliminar")
+    public String eliminar(@PathVariable Long numero, @ModelAttribute(name = "usuario", binding = false) Usuario usuario,
+                           RedirectAttributes avisos) {
+        Pintura pintura = servicioPintura.buscarPorId(numero);
+        if (pintura == null) {
+            return alCatalogo(avisos, NO_EXISTE);
         }
-        Pintura pintura = servicioPintura.buscarPorId(id);
-        if (pintura != null && pintura.getCreador() != null
-                && pintura.getCreador().getId().equals(actual.getId())) {
-            servicioPintura.eliminar(id);
+        if (!pintura.esDe(usuario)) {
+            return alCatalogo(avisos, AJENA);
         }
-        return "redirect:/pinturas";
+        if (servicioCompra.tieneCompras(pintura)) {
+            return alCatalogo(avisos, "Esa obra ya tiene copias vendidas, así que se queda en la galería.");
+        }
+        servicioPintura.eliminar(numero);
+        return alCatalogo(avisos, "La obra se retiró de la sala.");
     }
 
-    @PostMapping("/pinturas/{id}/comprar")
-    public String comprar(@PathVariable Long id, HttpSession sesion) {
-        Usuario actual = usuarioActual(sesion);
-        if (actual == null) {
-            return "redirect:/login";
+    @PostMapping("/pinturas/{numero}/comprar")
+    public String comprar(@PathVariable Long numero, @ModelAttribute(name = "usuario", binding = false) Usuario usuario,
+                          RedirectAttributes avisos) {
+        Pintura pintura = servicioPintura.buscarPorId(numero);
+        if (pintura == null) {
+            return alCatalogo(avisos, NO_EXISTE);
         }
-        Pintura pintura = servicioPintura.buscarPorId(id);
-        if (pintura != null) {
-            servicioCompra.comprar(actual, pintura);
+        if (!servicioCompra.comprar(usuario, pintura)) {
+            avisos.addFlashAttribute("aviso", "Se agotaron las copias de esta obra.");
+            return "redirect:/pinturas/" + numero;
         }
+        avisos.addFlashAttribute("aviso", "La copia ya está en tu colección.");
         return "redirect:/compras";
     }
 
     @GetMapping("/compras")
-    public String compras(HttpSession sesion, Model modelo) {
-        Usuario actual = usuarioActual(sesion);
-        if (actual == null) {
-            return "redirect:/login";
-        }
-        modelo.addAttribute("usuario", actual);
-        modelo.addAttribute("pinturas", servicioCompra.comprasDe(actual));
+    public String compras(@ModelAttribute(name = "usuario", binding = false) Usuario usuario, Model modelo) {
+        modelo.addAttribute("pinturas", servicioCompra.comprasDe(usuario));
         return "compras";
+    }
+
+    private String alCatalogo(RedirectAttributes avisos, String mensaje) {
+        avisos.addFlashAttribute("aviso", mensaje);
+        return "redirect:/pinturas";
     }
 }

@@ -1,68 +1,67 @@
 package com.pinturas.controladores;
 
-import com.pinturas.modelos.Usuario;
+import com.pinturas.formularios.FormularioRegistro;
+import com.pinturas.servicios.Limitador;
 import com.pinturas.servicios.ServicioUsuario;
-import jakarta.servlet.http.HttpSession;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.stereotype.Controller;
-import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.bind.annotation.PostMapping;
+
+import java.security.Principal;
 
 @Controller
 public class ControladorAutenticacion {
 
     private final ServicioUsuario servicioUsuario;
+    private final Limitador limitador;
 
-    public ControladorAutenticacion(ServicioUsuario servicioUsuario) {
+    public ControladorAutenticacion(ServicioUsuario servicioUsuario, Limitador limitador) {
         this.servicioUsuario = servicioUsuario;
+        this.limitador = limitador;
     }
 
     @GetMapping("/")
-    public String raiz(HttpSession sesion) {
-        if (sesion.getAttribute("usuarioId") == null) {
-            return "redirect:/login";
-        }
-        return "redirect:/pinturas";
-    }
-
-    @GetMapping("/registro")
-    public String formularioRegistro(@ModelAttribute("usuario") Usuario usuario) {
-        return "registro";
-    }
-
-    @PostMapping("/registro")
-    public String registrar(@Valid @ModelAttribute("usuario") Usuario usuario,
-                            BindingResult resultado, HttpSession sesion) {
-        Usuario nuevo = servicioUsuario.registrar(usuario, resultado);
-        if (resultado.hasErrors() || nuevo == null) {
-            return "registro";
-        }
-        sesion.setAttribute("usuarioId", nuevo.getId());
-        return "redirect:/pinturas";
+    public String raiz(Principal principal) {
+        return principal == null ? "redirect:/login" : "redirect:/pinturas";
     }
 
     @GetMapping("/login")
-    public String formularioLogin() {
-        return "login";
+    public String formularioLogin(Principal principal) {
+        return principal == null ? "login" : "redirect:/pinturas";
     }
 
-    @PostMapping("/login")
-    public String login(@RequestParam String correo,
-                        @RequestParam String password,
-                        Model modelo, HttpSession sesion) {
-        Usuario usuario = servicioUsuario.iniciarSesion(correo, password);
-        if (usuario == null) {
-            modelo.addAttribute("error", "Credenciales incorrectas");
-            return "login";
+    @GetMapping("/seguridad")
+    public String seguridad() {
+        return "seguridad";
+    }
+
+    @GetMapping("/registro")
+    public String formularioRegistro(@ModelAttribute("registro") FormularioRegistro registro, Principal principal) {
+        return principal == null ? "registro" : "redirect:/pinturas";
+    }
+
+    @PostMapping("/registro")
+    public String registrar(@Valid @ModelAttribute("registro") FormularioRegistro registro,
+                            BindingResult resultado, HttpServletRequest peticion) throws ServletException {
+        if (peticion.getUserPrincipal() != null) {
+            return "redirect:/pinturas";
         }
-        sesion.setAttribute("usuarioId", usuario.getId());
+        if (limitador.agotado("registro", peticion.getRemoteAddr())) {
+            resultado.reject("espera", "Se crearon muchas cuentas desde tu conexión. Espera unos minutos.");
+            return "registro";
+        }
+        if (!servicioUsuario.registrar(registro, resultado)) {
+            return "registro";
+        }
+        limitador.anotar("registro", peticion.getRemoteAddr());
+        peticion.getSession(true);
+        peticion.changeSessionId();
+        peticion.login(registro.getCorreo().trim().toLowerCase(), registro.getPassword());
         return "redirect:/pinturas";
-    }
-
-    @GetMapping("/logout")
-    public String logout(HttpSession sesion) {
-        sesion.invalidate();
-        return "redirect:/login";
     }
 }

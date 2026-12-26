@@ -6,8 +6,9 @@ import com.pinturas.modelos.Usuario;
 import com.pinturas.repositorios.RepositorioCompra;
 import com.pinturas.repositorios.RepositorioPintura;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
 import java.util.List;
-import java.util.stream.Collectors;
 
 @Service
 public class ServicioCompra {
@@ -20,26 +21,24 @@ public class ServicioCompra {
         this.repositorioPintura = repositorioPintura;
     }
 
-    public void comprar(Usuario usuario, Pintura pintura) {
-        if (pintura.getCantidad() != null && pintura.getCantidad() > 0) {
-            pintura.setCantidad(pintura.getCantidad() - 1);
-            repositorioPintura.save(pintura);
-            repositorioCompra.save(new Compra(usuario, pintura));
+    @Transactional
+    public boolean comprar(Usuario usuario, Pintura pintura) {
+        if (repositorioPintura.descontarCopia(pintura.getId()) == 0) {
+            return false;
         }
+        repositorioCompra.save(new Compra(usuario, pintura));
+        return true;
+    }
+
+    public boolean tieneCompras(Pintura pintura) {
+        return repositorioCompra.existsByPintura(pintura);
     }
 
     public List<Pintura> comprasDe(Usuario usuario) {
-        return repositorioCompra.findByUsuario(usuario)
-                .stream()
-                .map(Compra::getPintura)
-                .collect(Collectors.toList());
+        return repositorioCompra.findByUsuario(usuario).stream().map(Compra::getPintura).toList();
     }
 
     public List<Usuario> compradoresDe(Pintura pintura) {
-        return repositorioCompra.findByPintura(pintura)
-                .stream()
-                .map(Compra::getUsuario)
-                .distinct()
-                .collect(Collectors.toList());
+        return repositorioCompra.findByPintura(pintura).stream().map(Compra::getUsuario).distinct().toList();
     }
 }

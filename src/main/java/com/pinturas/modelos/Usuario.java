@@ -1,7 +1,6 @@
 package com.pinturas.modelos;
 
 import jakarta.persistence.*;
-import jakarta.validation.constraints.*;
 import java.util.List;
 
 @Entity
@@ -12,25 +11,14 @@ public class Usuario {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @NotEmpty(message = "Por favor proporciona tu nombre")
-    @Size(min = 3, message = "El nombre debe tener al menos 3 caracteres")
     private String nombre;
 
-    @NotEmpty(message = "Por favor proporciona tu apellido")
-    @Size(min = 3, message = "El apellido debe tener al menos 3 caracteres")
     private String apellido;
 
-    @NotEmpty(message = "Por favor ingresa un correo válido")
-    @Email(message = "Por favor ingresa un correo válido")
     @Column(unique = true)
     private String correo;
 
-    @NotEmpty(message = "Por favor ingresa una contraseña")
-    @Size(min = 8, message = "La contraseña necesita tener al menos 8 caracteres")
     private String password;
-
-    @Transient
-    private String confirmarPassword;
 
     @OneToMany(mappedBy = "creador", fetch = FetchType.LAZY)
     private List<Pintura> pinturasCreadas;
@@ -51,9 +39,6 @@ public class Usuario {
 
     public String getPassword() { return password; }
     public void setPassword(String password) { this.password = password; }
-
-    public String getConfirmarPassword() { return confirmarPassword; }
-    public void setConfirmarPassword(String confirmarPassword) { this.confirmarPassword = confirmarPassword; }
 
     public List<Pintura> getPinturasCreadas() { return pinturasCreadas; }
     public void setPinturasCreadas(List<Pintura> pinturasCreadas) { this.pinturasCreadas = pinturasCreadas; }

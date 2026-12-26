@@ -1,8 +1,11 @@
 package com.pinturas.servicios;
 
+import com.pinturas.formularios.FormularioPintura;
 import com.pinturas.modelos.Pintura;
 import com.pinturas.repositorios.RepositorioPintura;
 import org.springframework.stereotype.Service;
+import org.springframework.validation.BindingResult;
+
 import java.util.List;
 
 @Service
@@ -22,16 +25,25 @@ public class ServicioPintura {
         return repositorioPintura.findById(id).orElse(null);
     }
 
-    public Pintura guardar(Pintura pintura) {
-        return repositorioPintura.save(pintura);
+    public boolean guardar(Pintura pintura, FormularioPintura formulario, BindingResult resultado) {
+        if (formulario.getTitulo() != null && tituloDuplicado(formulario.getTitulo().trim(), pintura.getId())) {
+            resultado.rejectValue("titulo", "Coincide", "Ya hay una obra con ese título");
+        }
+        if (resultado.hasErrors()) {
+            return false;
+        }
+        formulario.copiarEn(pintura);
+        repositorioPintura.save(pintura);
+        return true;
     }
 
     public void eliminar(Long id) {
         repositorioPintura.deleteById(id);
     }
 
-    public boolean tituloDuplicado(String titulo, Long idActual) {
-        Pintura existente = repositorioPintura.findByTitulo(titulo);
-        return existente != null && !existente.getId().equals(idActual);
+    private boolean tituloDuplicado(String titulo, Long idActual) {
+        return repositorioPintura.findFirstByTituloIgnoreCase(titulo)
+                .filter(existente -> !existente.getId().equals(idActual))
+                .isPresent();
     }
 }
